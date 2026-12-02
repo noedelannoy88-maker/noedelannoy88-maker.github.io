@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Me contacter – cours, coaching, recrutement</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; background: #f5f6f8; color: #1f2937; line-height: 1.5; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  a { color: #2563eb; }
+  h1 { font-size: 1.6rem; margin: 12px 0 8px; }
+  .themes { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  .themes ul { margin: 6px 0 0; padding-left: 20px; }
+  form { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; }
+  label { display: block; font-weight: 600; margin: 14px 0 4px; }
+  input, textarea, select { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+  .hint { font-size: 0.85rem; color: #6b7280; margin-top: 4px; }
+  button { margin-top: 20px; padding: 10px 20px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #94a3b8; cursor: not-allowed; }
+  #resultat { margin-top: 16px; padding: 12px 14px; border-radius: 6px; display: none; }
+  #resultat.ok { display: block; background: #ecfdf5; border: 1px solid #10b981; }
+  #resultat.erreur { display: block; background: #fef2f2; border: 1px solid #ef4444; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./index.html">← Retour au portfolio</a></p>
+  <h1>Me contacter</h1>
+  <p>Cette page accepte les demandes de cours, de coaching et les offres de CDD ou de CDI.</p>
+
+  <div class="themes">
+    <strong>Mes thèmes :</strong>
+    <ul>
+      <!-- REMPLACEZ cette liste par vos thèmes (ceux de votre portfolio) -->
+      <li>Excel (tableaux croisés, formules)</li>
+      <li>Marketing digital</li>
+      <li>Prise de parole en public</li>
+      <li>Création de site web</li>
+      <li>Préparation aux entretiens de stage</li>
+    </ul>
+  </div>
+
+  <form id="formulaire" novalidate>
+    <label for="nom">Nom et prénom *</label>
+    <input type="text" id="nom" name="nom" required minlength="2" maxlength="80">
+
+    <label for="email">Votre e-mail *</label>
+    <input type="email" id="email" name="email" required>
+
+    <label for="organisation">École ou entreprise</label>
+    <input type="text" id="organisation" name="organisation" maxlength="120">
+
+    <label for="message">Votre demande *</label>
+    <textarea id="message" name="message" rows="6" required minlength="10" maxlength="1500"></textarea>
+
+    <label for="date_souhaitee">Date souhaitée pour un échange</label>
+    <input type="date" id="date_souhaitee" name="date_souhaitee">
+    <div class="hint">Ce créneau sert seulement pour un coaching.</div>
+
+    <label for="heure_souhaitee">Heure souhaitée</label>
+    <select id="heure_souhaitee" name="heure_souhaitee">
+      <option value="">—</option>
+      <option value="09:00">09:00</option>
+      <option value="12:30">12:30</option>
+      <option value="17:00">17:00</option>
+      <option value="18:00">18:00</option>
+    </select>
+
+    <button type="submit" id="envoyer">Envoyer</button>
+    <div id="resultat" role="status" aria-live="polite"></div>
+  </form>
+</main>
+
+<script>
+  // URL du webhook n8n Cloud : collez ici la PRODUCTION URL (https://....app.n8n.cloud/webhook/contact-portfolio)
+  const WEBHOOK_URL = "https://noedelannoy.app.n8n.cloud/webhook/contact-portfolio";
+
+  const form = document.getElementById("formulaire");
+  const bouton = document.getElementById("envoyer");
+  const resultat = document.getElementById("resultat");
+  const champs = ["nom", "email", "organisation", "message", "date_souhaitee", "heure_souhaitee"];
+
+  // Date minimale = aujourd'hui (heure locale)
+  const auj = new Date();
+  const iso = auj.getFullYear() + "-" + String(auj.getMonth() + 1).padStart(2, "0") + "-" + String(auj.getDate()).padStart(2, "0");
+  document.getElementById("date_souhaitee").min = iso;
+
+  function afficher(type, texte, reference) {
+    resultat.className = type;
+    resultat.textContent = texte;
+    if (reference) {
+      resultat.appendChild(document.createElement("br"));
+      const s = document.createElement("strong");
+      s.textContent = "Référence : " + reference;
+      resultat.appendChild(s);
+    }
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const corps = new URLSearchParams();
+    champs.forEach((n) => corps.append(n, form.elements[n].value));
+    bouton.disabled = true;
+    resultat.className = "";
+    try {
+      const r = await fetch(WEBHOOK_URL, { method: "POST", body: corps });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (r.status === 200 && data && data.ok === true) {
+        afficher("ok", data.message, data.reference);
+        form.reset();
+      } else if (r.status === 400 && data && data.message) {
+        afficher("erreur", data.message);
+      } else {
+        afficher("erreur", "L'envoi a échoué. Veuillez réessayer plus tard.");
+      }
+    } catch (err) {
+      afficher("erreur", "L'envoi a échoué. Veuillez réessayer plus tard.");
+    } finally {
+      bouton.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
